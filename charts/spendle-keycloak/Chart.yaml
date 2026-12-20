@@ -1,0 +1,8 @@
+apiVersion: v2
+name: spendle-keycloak
+description: >-
+  Keycloak for Spendle: the Spendle Keycloak image (login theme + "spendle" realm,
+  imported on first start) on PostgreSQL.
+type: application
+version: 0.1.0
+appVersion: "26.8.2"

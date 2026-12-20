@@ -1,0 +1,108 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/mtdtechnology-net/spendle-web
+  pullPolicy: IfNotPresent
+  tag: "latest"
+
+imagePullSecrets: []
+  # - name: ghcr-pull-secret
+
+imageCredentials:
+  create: false
+  registry: ghcr.io
+  username: ""
+  password: ""
+
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  annotations: {}
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext: {}
+
+securityContext:
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+  runAsUser: 1001
+  runAsGroup: 1001
+
+service:
+  type: ClusterIP
+  port: 3000
+
+healthCheck:
+  livenessPath: /
+  readinessPath: /api/auth/session
+  initialDelaySeconds: 15
+  periodSeconds: 10
+  timeoutSeconds: 5
+  failureThreshold: 6
+
+env:
+  NODE_ENV: production
+  PORT: "3000"
+  HOSTNAME: "0.0.0.0"
+  NEXTAUTH_URL: ""
+  KEYCLOAK_ID: "spendle-ops-client"
+  KEYCLOAK_ISSUER: ""
+  # The backend URL is also used by the authenticated web API proxy.
+  BACKEND_BASE_URL: ""
+  PROVISIONING_COMPANY_NAME: ""
+  PROVISIONING_BACKEND_BASE_URL: ""
+  PROVISIONING_KEYCLOAK_ISSUER: ""
+  PROVISIONING_KEYCLOAK_CLIENT_ID: "spendle-client"
+  PROVISIONING_GOOGLE_IDP_HINT: ""
+
+secrets:
+  # Recommended: keep runtime secrets outside this chart, managed by
+  # External Secrets, Sealed Secrets, or a manually created Kubernetes Secret.
+  create: false
+  # Existing secret consumed by the Deployment when create=false.
+  # It must contain NEXTAUTH_SECRET, KEYCLOAK_SECRET and PROVISIONING_SIGNING_PRIVATE_KEY.
+  name: "spendle-web-runtime-env"
+  data:
+    # Used only when secrets.create=true. Do not commit real values here.
+    NEXTAUTH_SECRET: ""
+    KEYCLOAK_SECRET: ""
+    PROVISIONING_SIGNING_PRIVATE_KEY: ""
+
+envFrom: []
+  # - secretRef:
+  #     name: spendle-web-external-env
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations:
+    # NextAuth may split the encrypted session across multiple cookies. Give the OAuth callback
+    # enough response-header buffer to avoid an ingress 502 after a successful sign-in.
+    nginx.ingress.kubernetes.io/proxy-buffer-size: "16k"
+    nginx.ingress.kubernetes.io/proxy-buffers-number: "4"
+  hosts: []
+  tls: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+autoscaling:
+  enabled: false
+  minReplicas: 1
+  maxReplicas: 3
+  targetCPUUtilizationPercentage: 80
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}

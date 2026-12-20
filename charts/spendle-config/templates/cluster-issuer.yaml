@@ -1,0 +1,16 @@
+{{- if and .Values.certManager.enabled .Values.tls.clusterIssuer .Values.tls.createAcmeIssuer }}
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.tls.clusterIssuer }}
+spec:
+  acme:
+    server: {{ .Values.tls.acmeServer }}
+    email: {{ required "tls.acmeEmail is required when cert-manager is enabled" .Values.tls.acmeEmail | quote }}
+    privateKeySecretRef:
+      name: {{ .Values.tls.clusterIssuer }}-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: {{ .Values.tls.ingressClass }}
+{{- end }}

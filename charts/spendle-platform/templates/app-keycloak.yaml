@@ -1,0 +1,42 @@
+{{- if .Values.keycloak.enabled }}
+{{- $host := .Values.hosts.auth }}
+{{- $defaults := dict
+  "image" (dict
+    "repository" (printf "%s/spendle-keycloak" .Values.registry.repository)
+    "tag" .Values.versions.keycloak)
+  "imagePullSecrets" (list (dict "name" .Values.registry.pullSecret))
+  "hostname" $host
+  "spendleWebUrl" (printf "https://%s" .Values.hosts.web)
+  "spendleApiUrl" (printf "https://%s" .Values.hosts.api)
+  "database" (dict
+    "host" .Values.database.host
+    "port" .Values.database.port
+    "name" .Values.database.keycloak.name
+    "user" .Values.database.keycloak.user
+    "sslMode" .Values.database.sslMode)
+  "existingSecret" "keycloak-env"
+  "ingress" (dict
+    "enabled" true
+    "className" .Values.ingress.className
+    "annotations" (fromYaml (include "spendle.ingressAnnotations" .))
+    "tls" (dict "enabled" true "secretName" "keycloak-tls"))
+}}
+{{- if eq .Values.ingress.className "nginx" }}
+{{- $_ := set $defaults.ingress.annotations "nginx.ingress.kubernetes.io/proxy-buffer-size" "128k" }}
+{{- end }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "spendle.appMeta" (dict "root" $ "name" "spendle-keycloak" "wave" "-1") }}
+spec:
+  project: {{ .Values.argocd.project }}
+  source:
+    {{- include "spendle.gitSource" (dict "root" $ "chart" "spendle-keycloak") | nindent 4 }}
+    helm:
+      releaseName: keycloak
+      valuesObject:
+        {{- toYaml (mustMergeOverwrite $defaults .Values.keycloak.values) | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.namespace }}
+  {{- include "spendle.syncPolicy" . | nindent 2 }}
+{{- end }}

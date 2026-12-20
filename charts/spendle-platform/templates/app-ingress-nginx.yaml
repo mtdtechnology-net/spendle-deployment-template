@@ -1,0 +1,27 @@
+{{- if .Values.ingressNginx.enabled }}
+{{- $defaults := dict
+  "controller" (dict
+    "replicaCount" 2
+    "ingressClassResource" (dict "name" .Values.ingress.className "default" true)
+    "allowSnippetAnnotations" false
+    "config" (dict "use-forwarded-headers" "true")
+    "service" (dict "externalTrafficPolicy" "Local"))
+}}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "spendle.appMeta" (dict "root" $ "name" "spendle-ingress-nginx" "wave" "-3") }}
+spec:
+  project: {{ .Values.argocd.project }}
+  source:
+    repoURL: https://kubernetes.github.io/ingress-nginx
+    chart: ingress-nginx
+    targetRevision: {{ .Values.ingressNginx.chartVersion | quote }}
+    helm:
+      releaseName: ingress-nginx
+      valuesObject:
+        {{- toYaml (mustMergeOverwrite $defaults .Values.ingressNginx.values) | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ingress-nginx
+  {{- include "spendle.syncPolicy" . | nindent 2 }}
+{{- end }}

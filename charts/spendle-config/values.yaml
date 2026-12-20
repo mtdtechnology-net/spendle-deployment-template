@@ -1,0 +1,14 @@
+# Supplied by charts/spendle-platform (templates/app-config.yaml).
+namespace: spendle
+argocdNamespace: argocd
+tls: {clusterIssuer: "", createAcmeIssuer: false, acmeEmail: "", acmeServer: "", ingressClass: nginx}
+certManager: {enabled: false}
+secrets:
+  externalSecrets: false
+  storeName: spendle-secrets
+  store: {}
+  refreshInterval: 1h
+  keys: {}
+registry: {host: ghcr.io, pullSecret: spendle-registry}
+storage: {provider: s3, useIamRole: false}
+keycloak: {enabled: true}

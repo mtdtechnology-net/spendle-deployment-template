@@ -1,0 +1,61 @@
+# Amazon EKS: RDS for PostgreSQL, S3 through an IAM role, AWS Secrets Manager.
+# Copy to spendle.yaml at the root of the repository and replace every example value.
+gitops:
+  repoURL: https://github.com/acme/spendle-deployment.git
+  targetRevision: main
+hosts:
+  web: spendle.acme.com
+  api: api.spendle.acme.com
+  auth: auth.spendle.acme.com
+companyName: Acme
+versions:
+  spendleBk: "1.22.0"
+  spendleWeb: "1.22.0"
+  keycloak: "1.23.0"
+database:
+  host: spendle.cluster-abc123.eu-central-1.rds.amazonaws.com
+storage:
+  provider: s3
+  useIamRole: true            # the backend's IAM role, no keys stored
+  s3:
+    bucket: acme-spendle-documents
+    endpoint: ""
+    region: eu-central-1
+    pathStyle: false
+secrets:
+  externalSecrets: true
+  store:
+    aws:
+      service: SecretsManager
+      region: eu-central-1
+      auth:
+        jwt:
+          serviceAccountRef:
+            name: external-secrets
+            namespace: external-secrets
+  keys: {}                    # e.g. spendle-db-password: spendle/prod/db-password
+tls:
+  clusterIssuer: letsencrypt-prod
+  acmeEmail: it@acme.com
+ingress:
+  className: nginx
+externalSecrets:
+  values:
+    serviceAccount:
+      annotations:
+        # IAM role allowed secretsmanager:GetSecretValue on the Spendle secrets
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/spendle-external-secrets
+ingressNginx:
+  values:
+    controller:
+      service:
+        annotations:
+          service.beta.kubernetes.io/aws-load-balancer-type: external
+          service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+          service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+spendleBk:
+  values:
+    serviceAccount:
+      annotations:
+        # IAM role with s3:GetObject, PutObject, DeleteObject and ListBucket on the bucket
+        eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/spendle-backend

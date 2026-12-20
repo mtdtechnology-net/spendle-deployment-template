@@ -1,0 +1,55 @@
+# Azure AKS: PostgreSQL Flexible Server, Azure Key Vault through Workload Identity.
+# Azure Blob Storage is not supported yet: documents go to an S3-compatible store in the
+# cluster or VNet (here MinIO), or to Google Cloud Storage.
+# Copy to spendle.yaml at the root of the repository and replace every example value.
+gitops:
+  repoURL: https://github.com/acme/spendle-deployment.git
+  targetRevision: main
+hosts:
+  web: spendle.acme.com
+  api: api.spendle.acme.com
+  auth: auth.spendle.acme.com
+companyName: Acme
+versions:
+  spendleBk: "1.22.0"
+  spendleWeb: "1.22.0"
+  keycloak: "1.23.0"
+database:
+  host: acme-spendle.postgres.database.azure.com
+storage:
+  provider: s3
+  s3:
+    bucket: spendle-documents
+    endpoint: http://minio.storage.svc.cluster.local:9000
+    region: us-east-1
+    pathStyle: true
+secrets:
+  externalSecrets: true
+  store:
+    azurekv:
+      authType: WorkloadIdentity
+      tenantId: 00000000-0000-0000-0000-000000000000
+      vaultUrl: https://acme-spendle-kv.vault.azure.net
+      serviceAccountRef:
+        name: external-secrets
+        namespace: external-secrets
+tls:
+  clusterIssuer: letsencrypt-prod
+  acmeEmail: it@acme.com
+ingress:
+  className: nginx
+externalSecrets:
+  values:
+    serviceAccount:
+      annotations:
+        # Managed identity with "Key Vault Secrets User" and a federated credential for
+        # system:serviceaccount:external-secrets:external-secrets
+        azure.workload.identity/client-id: 00000000-0000-0000-0000-000000000000
+    podLabels:
+      azure.workload.identity/use: "true"
+ingressNginx:
+  values:
+    controller:
+      service:
+        annotations:
+          service.beta.kubernetes.io/azure-load-balancer-health-probe-request-path: /healthz

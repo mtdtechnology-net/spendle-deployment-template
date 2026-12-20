@@ -1,0 +1,44 @@
+{{- $issuer := include "spendle.issuer" . }}
+{{- $host := .Values.hosts.web }}
+{{- $annotations := fromYaml (include "spendle.ingressAnnotations" .) }}
+{{- if eq .Values.ingress.className "nginx" }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-buffer-size" "16k" }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-buffers-number" "4" }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-body-size" "50m" }}
+{{- end }}
+{{- $defaults := dict
+  "fullnameOverride" "spendle-web"
+  "image" (dict "repository" (printf "%s/spendle-web" .Values.registry.repository) "tag" .Values.versions.spendleWeb)
+  "imagePullSecrets" (list (dict "name" .Values.registry.pullSecret))
+  "env" (dict
+    "NEXTAUTH_URL" (printf "https://%s" $host)
+    "KEYCLOAK_ID" "spendle-client"
+    "KEYCLOAK_ISSUER" $issuer
+    "BACKEND_BASE_URL" (printf "https://%s" .Values.hosts.api)
+    "PROVISIONING_COMPANY_NAME" .Values.companyName
+    "PROVISIONING_BACKEND_BASE_URL" (printf "https://%s" .Values.hosts.api)
+    "PROVISIONING_KEYCLOAK_ISSUER" $issuer
+    "PROVISIONING_KEYCLOAK_CLIENT_ID" "spendle-client")
+  "secrets" (dict "create" false "name" "spendle-web-runtime-env")
+  "ingress" (dict
+    "enabled" true
+    "className" .Values.ingress.className
+    "annotations" $annotations
+    "hosts" (list (dict "host" $host "paths" (list (dict "path" "/" "pathType" "Prefix"))))
+    "tls" (list (dict "secretName" "spendle-web-tls" "hosts" (list $host))))
+}}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "spendle.appMeta" (dict "root" $ "name" "spendle-web" "wave" "1") }}
+spec:
+  project: {{ .Values.argocd.project }}
+  source:
+    {{- include "spendle.gitSource" (dict "root" $ "chart" "spendle-web") | nindent 4 }}
+    helm:
+      releaseName: spendle-web
+      valuesObject:
+        {{- toYaml (mustMergeOverwrite $defaults .Values.spendleWeb.values) | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.namespace }}
+  {{- include "spendle.syncPolicy" . | nindent 2 }}

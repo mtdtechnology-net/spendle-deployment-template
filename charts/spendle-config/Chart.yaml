@@ -1,0 +1,8 @@
+apiVersion: v2
+name: spendle-config
+description: >-
+  Cluster glue for Spendle: the Let's Encrypt ClusterIssuer, the ClusterSecretStore for your
+  secret manager and the ExternalSecrets that turn its entries into Kubernetes Secrets.
+  Its values come from charts/spendle-platform; don't edit values.yaml here.
+type: application
+version: 1.0.0

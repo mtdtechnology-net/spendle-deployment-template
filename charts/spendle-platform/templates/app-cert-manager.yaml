@@ -1,0 +1,23 @@
+{{- if .Values.certManager.enabled }}
+{{- $defaults := dict
+  "crds" (dict "enabled" true "keep" true)
+  "global" (dict "leaderElection" (dict "namespace" "cert-manager"))
+}}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "spendle.appMeta" (dict "root" $ "name" "spendle-cert-manager" "wave" "-3") }}
+spec:
+  project: {{ .Values.argocd.project }}
+  source:
+    repoURL: https://charts.jetstack.io
+    chart: cert-manager
+    targetRevision: {{ .Values.certManager.chartVersion | quote }}
+    helm:
+      releaseName: cert-manager
+      valuesObject:
+        {{- toYaml (mustMergeOverwrite $defaults .Values.certManager.values) | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+  {{- include "spendle.syncPolicy" . | nindent 2 }}
+{{- end }}

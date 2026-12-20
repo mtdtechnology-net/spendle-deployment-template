@@ -1,0 +1,36 @@
+{{- if or .Values.secrets.externalSecrets (and .Values.certManager.enabled .Values.tls.clusterIssuer .Values.tls.createAcmeIssuer) }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "spendle.appMeta" (dict "root" $ "name" "spendle-config" "wave" "-2") }}
+spec:
+  project: {{ .Values.argocd.project }}
+  source:
+    {{- include "spendle.gitSource" (dict "root" $ "chart" "spendle-config") | nindent 4 }}
+    helm:
+      releaseName: spendle-config
+      valuesObject:
+        namespace: {{ .Values.namespace | quote }}
+        argocdNamespace: {{ .Values.argocd.namespace | quote }}
+        tls:
+          clusterIssuer: {{ .Values.tls.clusterIssuer | quote }}
+          createAcmeIssuer: {{ .Values.tls.createAcmeIssuer }}
+          acmeEmail: {{ .Values.tls.acmeEmail | quote }}
+          acmeServer: {{ .Values.tls.acmeServer | quote }}
+          ingressClass: {{ .Values.ingress.className | quote }}
+        certManager:
+          enabled: {{ .Values.certManager.enabled }}
+        secrets:
+          {{- toYaml .Values.secrets | nindent 10 }}
+        registry:
+          host: {{ .Values.registry.host | quote }}
+          pullSecret: {{ .Values.registry.pullSecret | quote }}
+        storage:
+          provider: {{ .Values.storage.provider | quote }}
+          useIamRole: {{ .Values.storage.useIamRole }}
+        keycloak:
+          enabled: {{ .Values.keycloak.enabled }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.namespace }}
+  {{- include "spendle.syncPolicy" . | nindent 2 }}
+{{- end }}

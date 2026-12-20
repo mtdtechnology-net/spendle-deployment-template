@@ -1,0 +1,161 @@
+# =============================================================================
+# Defaults of the Spendle app-of-apps. Don't edit this file: put your settings in spendle.yaml
+# at the root of the repository, which Argo CD applies on top of it. Every setting is
+# described here; copy the ones you need.
+# =============================================================================
+
+# --- REQUIRED ---------------------------------------------------------------
+
+# Where this repository lives (your copy of the template).
+gitops:
+  repoURL: ""                 # e.g. https://github.com/acme/spendle-deployment.git
+  targetRevision: main
+
+# Public hostnames. Point the three DNS records at your ingress load balancer.
+hosts:
+  web: ""                     # e.g. spendle.acme.com        web workspace
+  api: ""                     # e.g. api.spendle.acme.com    backend, used by the mobile apps
+  auth: ""                    # e.g. auth.spendle.acme.com   Keycloak (ignored if keycloak.enabled=false)
+
+# Company name shown in, and signed into, the mobile provisioning QR code.
+companyName: ""
+
+# Versions to run, as approved by MTD. Each image has its own version.
+versions:
+  spendleBk: ""               # e.g. 1.22.0
+  spendleWeb: ""              # e.g. 1.22.0
+  keycloak: ""                # e.g. 1.23.0 (ignored if keycloak.enabled=false)
+
+# PostgreSQL 14 or later with two databases and two accounts. Spendle creates its tables itself.
+database:
+  host: ""                    # e.g. spendle.cluster-abc.eu-central-1.rds.amazonaws.com
+  port: 5432
+  sslMode: require            # Keycloak's JDBC sslmode
+  spendle:
+    name: spendle
+    user: spendle
+  keycloak:
+    name: keycloak
+    user: keycloak
+
+# Document storage: Amazon S3, an S3-compatible store, or Google Cloud Storage.
+# See https://spendle.mtdtechnology.net/docs/storage
+storage:
+  provider: s3                # s3 | gcs
+  # true: the backend's service account gets cloud credentials from its IAM role (EKS Pod
+  # Identity / IRSA, or GKE Workload Identity), so no keys are stored. Annotate the service
+  # account with spendleBk.values.serviceAccount.annotations.
+  useIamRole: false
+  s3:
+    bucket: ""
+    endpoint: ""              # e.g. https://s3.storage.acme.internal; empty for Amazon S3
+    region: us-east-1
+    pathStyle: true           # false for Amazon S3
+  gcs:
+    bucket: ""
+
+# --- Secrets ------------------------------------------------------------------
+secrets:
+  # true: External Secrets copies every secret from your secret manager (recommended).
+  # false: create the Kubernetes secrets yourself, e.g. with scripts/create-secrets.sh.
+  externalSecrets: true
+  # Your secret manager, as the spec.provider of an External Secrets ClusterSecretStore.
+  # See examples/ for AWS Secrets Manager, Azure Key Vault and HashiCorp Vault.
+  # Leave empty if you create the ClusterSecretStore named "storeName" yourself.
+  storeName: spendle-secrets
+  store: {}
+  refreshInterval: 1h
+  # Names of the entries in your secret manager, if yours differ from the defaults listed in
+  # the README (logical name: your name), e.g.  spendle-db-password: prod/spendle/db-password
+  keys: {}
+
+# --- TLS ----------------------------------------------------------------------
+tls:
+  # cert-manager ClusterIssuer used for every ingress. Empty: no cert-manager; provide the TLS
+  # secrets spendle-web-tls, spendle-bk-tls and keycloak-tls yourself, or terminate TLS at your
+  # load balancer.
+  clusterIssuer: letsencrypt-prod
+  # true: create clusterIssuer as a Let's Encrypt (ACME) issuer. false: clusterIssuer already
+  # exists, e.g. one for your internal CA.
+  createAcmeIssuer: true
+  acmeEmail: ""               # Let's Encrypt account e-mail (expiry notices)
+  # While testing, use https://acme-staging-v02.api.letsencrypt.org/directory
+  acmeServer: https://acme-v02.api.letsencrypt.org/directory
+
+# --- Ingress ------------------------------------------------------------------
+ingress:
+  className: nginx
+  annotations: {}             # added to all three ingresses (Spendle web, backend, Keycloak)
+
+# --- OPTIONAL -----------------------------------------------------------------
+
+namespace: spendle
+
+argocd:
+  namespace: argocd
+  project: spendle
+
+# Registry of the private Spendle images. MTD gives you a read-only account for it; the
+# credentials go into your secret manager as registry-username / registry-password.
+registry:
+  host: ghcr.io
+  repository: ghcr.io/mtdtechnology-net
+  pullSecret: spendle-registry
+
+# Licence verification service. MTD gives you the URL with your licence.
+licensing:
+  url: ""
+
+# Exchange-rate service. Its token is the fx-api-token secret.
+fx:
+  url: https://fx.claimit.app
+
+# AI receipt scanning service, provided separately by MTD. Empty: no AI scanning.
+# It has no authentication: it must only be reachable from inside the cluster.
+aiReceiptScan:
+  baseUrl: ""
+  verifierEnabled: false
+
+# Sync settings of every child Application.
+syncPolicy:
+  automated:
+    prune: true
+    selfHeal: true
+  retry:
+    limit: 10
+    backoff:
+      duration: 15s
+      factor: 2
+      maxDuration: 5m
+
+# --- Components -----------------------------------------------------------------
+# Switch off what your cluster already has. "values" go straight to that chart.
+
+ingressNginx:
+  enabled: true
+  chartVersion: 4.15.1
+  values: {}
+
+certManager:
+  enabled: true
+  chartVersion: v1.21.3
+  values: {}
+
+externalSecrets:
+  enabled: true
+  chartVersion: 2.15.0
+  values: {}
+
+keycloak:
+  # true: run the Spendle Keycloak image (theme + realm). false: use your own Keycloak with
+  # the Spendle realm imported; see https://spendle.mtdtechnology.net/docs/keycloak
+  enabled: true
+  realm: spendle
+  externalIssuer: ""          # with enabled=false, e.g. https://login.acme.com/realms/spendle
+  values: {}                  # e.g. replicaCount: 2
+
+spendleBk:
+  values: {}                  # e.g. replicaCount: 2
+
+spendleWeb:
+  values: {}

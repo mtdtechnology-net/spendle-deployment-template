@@ -1,0 +1,72 @@
+{{- $issuer := include "spendle.issuer" . }}
+{{- $oidc := printf "%s/protocol/openid-connect" $issuer }}
+{{- $host := .Values.hosts.api }}
+{{- $env := dict
+  "SPENDLE_SERVICE_CLIENT_ID" "spendle-service"
+  "KEYCLOAK_ISSUER" $issuer
+  "KEYCLOAK_AUTHORIZE_URL" (printf "%s/auth" $oidc)
+  "KEYCLOAK_TOKEN_URL" (printf "%s/token" $oidc)
+  "KEYCLOAK_LOGOUT_URL" (printf "%s/logout" $oidc)
+  "KEYCLOAK_JWKS_URL" (printf "%s/certs" $oidc)
+  "KEYCLOAK_ADMIN_BASE_URL" (include "spendle.adminBase" .)
+  "KEYCLOAK_CALLBACK_URL" (printf "https://%s/callback" $host)
+  "CONTROL_PLANE_ENABLED" "false"
+  "PUBLIC_BASE_URL" (printf "https://%s" $host)
+  "LICENSING_SERVICE_URL" .Values.licensing.url
+  "FX_API_URL" .Values.fx.url
+  "AI_RECEIPT_SCAN_BASE_URL" .Values.aiReceiptScan.baseUrl
+  "RECEIPT_VERIFIER_ENABLED" (toString .Values.aiReceiptScan.verifierEnabled)
+  "DB_HOST" .Values.database.host
+  "DB_PORT" (toString .Values.database.port)
+  "DB_NAME" .Values.database.spendle.name
+  "DB_USER" .Values.database.spendle.user
+}}
+{{- $storage := dict "provider" .Values.storage.provider }}
+{{- $gcp := dict "enabled" false }}
+{{- if eq .Values.storage.provider "s3" }}
+{{- $_ := set $storage "s3" (dict
+  "bucket" .Values.storage.s3.bucket
+  "endpoint" .Values.storage.s3.endpoint
+  "region" .Values.storage.s3.region
+  "pathStyle" .Values.storage.s3.pathStyle
+  "credentialsSecret" (ternary "" "spendle-bk-s3" .Values.storage.useIamRole)) }}
+{{- else }}
+{{- $_ := set $env "GCS_BUCKET_NAME" .Values.storage.gcs.bucket }}
+{{- $gcp = dict "enabled" (not .Values.storage.useIamRole) "secretName" "spendle-bk-gcp-credentials" }}
+{{- end }}
+{{- $annotations := fromYaml (include "spendle.ingressAnnotations" .) }}
+{{- if eq .Values.ingress.className "nginx" }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-body-size" "50m" }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-read-timeout" "300" }}
+{{- $_ := set $annotations "nginx.ingress.kubernetes.io/proxy-send-timeout" "300" }}
+{{- end }}
+{{- $defaults := dict
+  "fullnameOverride" "spendle-bk"
+  "image" (dict "repository" (printf "%s/spendle-bk" .Values.registry.repository) "tag" .Values.versions.spendleBk)
+  "imagePullSecrets" (list (dict "name" .Values.registry.pullSecret))
+  "env" $env
+  "secrets" (dict "create" false "name" "spendle-bk-runtime-env")
+  "storage" $storage
+  "gcpCredentials" $gcp
+  "ingress" (dict
+    "enabled" true
+    "className" .Values.ingress.className
+    "annotations" $annotations
+    "hosts" (list (dict "host" $host "paths" (list (dict "path" "/" "pathType" "Prefix"))))
+    "tls" (list (dict "secretName" "spendle-bk-tls" "hosts" (list $host))))
+}}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+{{ include "spendle.appMeta" (dict "root" $ "name" "spendle-bk" "wave" "0") }}
+spec:
+  project: {{ .Values.argocd.project }}
+  source:
+    {{- include "spendle.gitSource" (dict "root" $ "chart" "spendle-bk") | nindent 4 }}
+    helm:
+      releaseName: spendle-bk
+      valuesObject:
+        {{- toYaml (mustMergeOverwrite $defaults .Values.spendleBk.values) | nindent 8 }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ .Values.namespace }}
+  {{- include "spendle.syncPolicy" . | nindent 2 }}

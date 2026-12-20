@@ -1,0 +1,65 @@
+# Normally set by charts/spendle-platform. See the template README.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/mtdtechnology-net/spendle-keycloak
+  tag: ""                       # required: a version approved by MTD, never "latest"
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Public URL of Keycloak, e.g. https://auth.spendle.example.com
+hostname: ""
+
+# Used once, when the realm is imported on the first start: redirect URIs of the clients.
+spendleWebUrl: ""               # e.g. https://spendle.example.com
+spendleApiUrl: ""               # e.g. https://api.spendle.example.com
+
+database:
+  host: ""
+  port: 5432
+  name: keycloak
+  user: keycloak
+  sslMode: require
+
+# Existing Secret with KC_DB_PASSWORD, KC_BOOTSTRAP_ADMIN_PASSWORD, SPENDLE_CLIENT_SECRET,
+# SPENDLE_ADMIN_CLIENT_SECRET and SPENDLE_SERVICE_CLIENT_SECRET.
+existingSecret: keycloak-env
+
+# Temporary master-realm administrator created on the first start.
+bootstrapAdminUsername: kc-admin
+
+extraEnv: []
+
+service:
+  type: ClusterIP
+  port: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations: {}
+  tls:
+    enabled: true
+    secretName: keycloak-tls
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 768Mi
+  limits:
+    memory: 1536Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 0
+
+securityContext:
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: [ALL]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

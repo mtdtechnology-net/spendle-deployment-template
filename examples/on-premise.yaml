@@ -1,0 +1,48 @@
+# Your own Kubernetes (RKE2, kubeadm, k3s, OpenShift): PostgreSQL on premise, an
+# S3-compatible store (Ceph RGW, MinIO, Garage...), HashiCorp Vault or OpenBao, and
+# certificates from your internal CA.
+# Copy to spendle.yaml at the root of the repository and replace every example value.
+gitops:
+  repoURL: https://git.acme.internal/platform/spendle-deployment.git
+  targetRevision: main
+hosts:
+  web: spendle.acme.internal
+  api: api.spendle.acme.internal
+  auth: auth.spendle.acme.internal
+companyName: Acme
+versions:
+  spendleBk: "1.22.0"
+  spendleWeb: "1.22.0"
+  keycloak: "1.23.0"
+database:
+  host: postgres.db.acme.internal
+storage:
+  provider: s3
+  s3:
+    bucket: spendle-documents
+    endpoint: https://s3.storage.acme.internal
+    region: us-east-1
+    pathStyle: true
+secrets:
+  externalSecrets: true
+  store:
+    vault:
+      server: https://vault.acme.internal
+      path: secret
+      version: v2
+      auth:
+        kubernetes:
+          mountPath: kubernetes
+          role: spendle
+          serviceAccountRef:
+            name: external-secrets
+            namespace: external-secrets
+  keys: {}                    # e.g. spendle-db-password: spendle/db-password
+tls:
+  # A cert-manager ClusterIssuer for your internal CA, which you create yourself.
+  clusterIssuer: acme-internal-ca
+  createAcmeIssuer: false
+certManager:
+  enabled: true               # false if your cluster already runs cert-manager
+ingress:
+  className: nginx

@@ -1,0 +1,38 @@
+# The only object you apply by hand. It deploys charts/spendle-platform, which creates every
+# other Argo CD Application (app-of-apps).
+#
+#   ./bootstrap/install.sh        (reads repoURL and targetRevision from spendle.yaml)
+#
+# Or set repoURL below to your repository (same value as gitops.repoURL in spendle.yaml)
+# and run: kubectl apply -n argocd -f bootstrap/root-app.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: spendle
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/YOUR-ORG/YOUR-SPENDLE-DEPLOYMENT.git
+    targetRevision: main
+    path: charts/spendle-platform
+    helm:
+      # The chart's defaults, then your configuration at the root of the repository.
+      valueFiles:
+        - values.yaml
+        - ../../spendle.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 5
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

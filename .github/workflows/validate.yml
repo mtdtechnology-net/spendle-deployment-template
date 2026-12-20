@@ -1,0 +1,24 @@
+name: Validate
+
+# Renders every example (and spendle.yaml once it is filled in) through all charts.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+      - name: Render the deployment
+        run: |
+          # In the template itself spendle.yaml is still empty, so only the examples are checked.
+          if [ "${{ github.repository }}" = "mtdtechnology-net/spendle-deployment-template" ]; then
+            ./scripts/validate.sh --examples-only
+          else
+            ./scripts/validate.sh
+          fi

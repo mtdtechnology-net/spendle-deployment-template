@@ -1,0 +1,7 @@
+apiVersion: v2
+name: spendle-platform
+description: >-
+  App-of-apps for Spendle. Renders one Argo CD Application per component: ingress, TLS,
+  secrets, Keycloak, the Spendle backend and the Spendle web workspace.
+type: application
+version: 1.0.0

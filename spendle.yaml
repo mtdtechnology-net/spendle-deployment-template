@@ -1,0 +1,39 @@
+# =============================================================================
+# Your Spendle deployment. This is the file you edit.
+# Start from one of the files in examples/, or fill in the settings below. Every other setting
+# and its default is described in charts/spendle-platform/values.yaml.
+# Never put passwords or keys here: they live in your secret manager.
+# =============================================================================
+
+gitops:
+  repoURL: ""                 # this repository, e.g. https://github.com/acme/spendle-deployment.git
+  targetRevision: main
+
+hosts:
+  web: ""                     # e.g. spendle.acme.com
+  api: ""                     # e.g. api.spendle.acme.com
+  auth: ""                    # e.g. auth.spendle.acme.com
+
+companyName: ""
+
+versions:                     # as approved by MTD
+  spendleBk: ""
+  spendleWeb: ""
+  keycloak: ""
+
+database:
+  host: ""
+
+storage:
+  provider: s3                # s3 | gcs
+  s3:
+    bucket: ""
+    endpoint: ""              # empty for Amazon S3
+    region: us-east-1
+    pathStyle: true           # false for Amazon S3
+
+secrets:
+  store: {}                   # your secret manager; see examples/
+
+tls:
+  acmeEmail: ""
